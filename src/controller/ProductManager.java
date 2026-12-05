@@ -1,4 +1,3 @@
-
 package controller;
 
 import database.ProductStorage;
@@ -9,62 +8,43 @@ public class ProductManager {
 
     private ArrayList<Product> products;
 
-    // Constructor
     public ProductManager() {
+        // Do not silently continue with an empty list if the database cannot
+        // be read. The application must show the startup error instead.
         products = ProductStorage.loadProducts();
     }
 
-    // Add Product
     public boolean addProduct(Product product) {
-
-        if (product == null) {
+        if (!isValidProduct(product) || searchProduct(product.getId()) != null) {
             return false;
         }
 
-        if (product.getId() <= 0 ||
-            product.getName() == null ||
-            product.getName().trim().isEmpty() ||
-            product.getCategory() == null ||
-            product.getCategory().trim().isEmpty() ||
-            product.getQuantity() < 0 ||
-            product.getPrice() < 0 ||
-            Double.isNaN(product.getPrice()) ||
-            Double.isInfinite(product.getPrice())) {
+        ArrayList<Product> updatedProducts = new ArrayList<>(products);
+        updatedProducts.add(product);
 
+        if (!save(updatedProducts)) {
             return false;
         }
 
-        if (searchProduct(product.getId()) != null) {
-            return false;
-        }
-
-        products.add(product);
-        save();
-
+        products = updatedProducts;
         return true;
     }
 
-    // View All Products
     public ArrayList<Product> getAllProducts() {
-        return products;
+        // Protect the manager's internal collection from external changes.
+        return new ArrayList<>(products);
     }
 
-    // Search Product by ID
     public Product searchProduct(int id) {
-
         for (Product product : products) {
-
             if (product.getId() == id) {
                 return product;
             }
         }
-
         return null;
     }
 
-    // Search Products by Name or Category
     public ArrayList<Product> searchProducts(String keyword) {
-
         ArrayList<Product> results = new ArrayList<>();
 
         if (keyword == null || keyword.trim().isEmpty()) {
@@ -74,10 +54,8 @@ public class ProductManager {
         String searchText = keyword.trim().toLowerCase();
 
         for (Product product : products) {
-
             boolean nameMatches =
                 product.getName().toLowerCase().contains(searchText);
-
             boolean categoryMatches =
                 product.getCategory().toLowerCase().contains(searchText);
 
@@ -89,61 +67,74 @@ public class ProductManager {
         return results;
     }
 
-    // Update Product
-    public boolean updateProduct(int id, String name,
-                                 String category,
+    public boolean updateProduct(int id, String name, String category,
                                  int quantity, double price) {
+        Product updatedProduct = new Product(id, name, category, quantity, price);
 
-        if (id <= 0 ||
-            name == null || name.trim().isEmpty() ||
-            category == null || category.trim().isEmpty() ||
-            quantity < 0 ||
-            price < 0 ||
-            Double.isNaN(price) ||
-            Double.isInfinite(price)) {
-
+        if (!isValidProduct(updatedProduct)) {
             return false;
         }
 
-        Product product = searchProduct(id);
-
-        if (product != null) {
-
-            Product updatedProduct = new Product(
-                id, name, category, quantity, price
-            );
-
-            int index = products.indexOf(product);
-
-            products.set(index, updatedProduct);
-
-            save();
-
-            return true;
+        int index = -1;
+        for (int i = 0; i < products.size(); i++) {
+            if (products.get(i).getId() == id) {
+                index = i;
+                break;
+            }
         }
 
-        return false;
+        if (index == -1) {
+            return false;
+        }
+
+        ArrayList<Product> updatedProducts = new ArrayList<>(products);
+        updatedProducts.set(index, updatedProduct);
+
+        if (!save(updatedProducts)) {
+            return false;
+        }
+
+        products = updatedProducts;
+        return true;
     }
 
-    // Delete Product
     public boolean deleteProduct(int id) {
-
-        Product product = searchProduct(id);
-
-        if (product != null) {
-
-            products.remove(product);
-
-            save();
-
-            return true;
+        int index = -1;
+        for (int i = 0; i < products.size(); i++) {
+            if (products.get(i).getId() == id) {
+                index = i;
+                break;
+            }
         }
 
-        return false;
+        if (index == -1) {
+            return false;
+        }
+
+        ArrayList<Product> updatedProducts = new ArrayList<>(products);
+        updatedProducts.remove(index);
+
+        if (!save(updatedProducts)) {
+            return false;
+        }
+
+        products = updatedProducts;
+        return true;
     }
 
-    // Save Changes
-    private void save() {
-        ProductStorage.saveProducts(products);
+    private boolean isValidProduct(Product product) {
+        return product != null
+            && product.getId() > 0
+            && product.getName() != null
+            && !product.getName().trim().isEmpty()
+            && product.getCategory() != null
+            && !product.getCategory().trim().isEmpty()
+            && product.getQuantity() >= 0
+            && Double.isFinite(product.getPrice())
+            && product.getPrice() >= 0;
+    }
+
+    private boolean save(ArrayList<Product> updatedProducts) {
+        return ProductStorage.saveProducts(updatedProducts);
     }
 }
