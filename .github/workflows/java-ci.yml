@@ -26,7 +26,40 @@ jobs:
       - name: Compile application and tests
         run: |
           mkdir -p build
-          find src -name '*.java' -print0 | xargs -0 javac -encoding UTF-8 -cp lib/sqlite-jdbc-3.54.1.0.jar -d build
+          find src -name '*.java' -print0 | xargs -0 javac --release 17 -encoding UTF-8 -cp lib/sqlite-jdbc-3.54.1.0.jar -d build
 
       - name: Run isolated ProductManager tests
         run: java -Djava.awt.headless=true -cp "build:lib/sqlite-jdbc-3.54.1.0.jar" TestProductManager
+
+  windows-build-and-package:
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build with the Windows launcher
+        run: cmd /c run-stockmate.bat --build-only
+
+      - name: Run isolated ProductManager tests
+        run: java -Djava.awt.headless=true -cp "out;lib\\sqlite-jdbc-3.54.1.0.jar" TestProductManager
+
+      - name: Prepare Windows package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path package -Force | Out-Null
+          Copy-Item -Path src, lib, run-stockmate.bat, README.md -Destination package -Recurse
+          Compress-Archive -Path package\\* -DestinationPath StockMate-Windows.zip -Force
+
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: StockMate-Windows-Package
+          path: StockMate-Windows.zip
+          if-no-files-found: error
