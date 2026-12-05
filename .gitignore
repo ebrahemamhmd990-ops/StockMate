@@ -1,5 +1,6 @@
-﻿# Java compiled files
+# Java compiled files
 out/
+build/
 *.class
 
 # Local database and test data
@@ -12,3 +13,4 @@ data/
 # IDE and temporary files
 .vscode/
 *.log
+sources.txt
