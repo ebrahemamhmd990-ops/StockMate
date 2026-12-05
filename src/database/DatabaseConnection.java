@@ -1,8 +1,8 @@
-
 package database;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -11,18 +11,34 @@ import java.sql.Statement;
 
 public class DatabaseConnection {
 
-    private static final String URL = "jdbc:sqlite:data/stockmate.db";
+    private static final String DEFAULT_DATABASE_PATH = "data/stockmate.db";
 
-    // Connect to Database
-    public static Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(URL);
+    // The path can be overridden for isolated tests without changing the
+    // normal application database location.
+    private static Path getDatabasePath() {
+        String configuredPath = System.getProperty(
+            "stockmate.db.path",
+            DEFAULT_DATABASE_PATH
+        );
+        return Paths.get(configuredPath).toAbsolutePath().normalize();
     }
 
-    // Create Database and Tables
+    // Connect to the configured SQLite database.
+    public static Connection getConnection() throws SQLException {
+        String url = "jdbc:sqlite:" + getDatabasePath();
+        return DriverManager.getConnection(url);
+    }
+
+    // Create the database and its tables.
     public static void initializeDatabase()
             throws SQLException, IOException {
 
-        Files.createDirectories(Paths.get("data"));
+        Path databasePath = getDatabasePath();
+        Path parentDirectory = databasePath.getParent();
+
+        if (parentDirectory != null) {
+            Files.createDirectories(parentDirectory);
+        }
 
         String productsTable = """
             CREATE TABLE IF NOT EXISTS products (
