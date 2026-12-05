@@ -42,6 +42,11 @@ if not "%COMPILE_EXIT%"=="0" (
     exit /b %COMPILE_EXIT%
 )
 
+if /i "%~1"=="--build-only" (
+    echo Compilation completed successfully.
+    exit /b 0
+)
+
 echo.
 echo Starting StockMate...
 java -cp "out;lib\sqlite-jdbc-3.54.1.0.jar" Main
