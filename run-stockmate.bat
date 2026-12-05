@@ -1,5 +1,5 @@
 @echo off
-setlocal
+setlocal EnableDelayedExpansion
 cd /d "%~dp0"
 title StockMate - Inventory Management System
 
@@ -27,7 +27,11 @@ if not exist "lib\sqlite-jdbc-3.54.1.0.jar" (
 if not exist "out" mkdir "out"
 
 set "SOURCE_LIST=%TEMP%\stockmate-sources-%RANDOM%.txt"
-(for /r src %%F in (*.java) do echo "%%F") > "%SOURCE_LIST%"
+(for /r src %%F in (*.java) do (
+    set "SOURCE=%%F"
+    set "SOURCE=!SOURCE:\=/!"
+    echo "!SOURCE!"
+)) > "%SOURCE_LIST%"
 
 echo.
 echo Compiling StockMate...
