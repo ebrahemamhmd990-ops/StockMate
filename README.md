@@ -1,8 +1,6 @@
 # StockMate
 
-**StockMate** is a desktop inventory management application built with **Java Swing** and **SQLite**.
-
-It provides a simple graphical interface for managing product records, tracking inventory quantities, and monitoring stock levels while storing data locally in an SQLite database.
+**StockMate** is a desktop inventory management application built with **Java Swing** and **SQLite**. It helps users manage product records, monitor stock levels, and keep inventory data stored locally.
 
 ## Application Preview
 
@@ -11,24 +9,31 @@ It provides a simple graphical interface for managing product records, tracking 
 ## Features
 
 - **Product Management (CRUD):** Add, view, update, and delete products.
-- **Search:** Find products by name or category.
-- **Sorting:** Sort products by ID, name, quantity, or price in ascending or descending order.
+- **Search:** Search products by ID, name, or category.
+- **Sorting:** Sort by ID, name, quantity, or price in ascending or descending order.
 - **Dashboard:** View total products, total quantity, total stock value, and low-stock product count.
-- **Low-Stock Highlighting:** Products with a quantity of 5 or less are highlighted in the inventory table.
-- **Local Database:** Product data is stored in SQLite.
-- **Legacy Data Import:** Imports existing records from `data/products.txt` once, when the file is available and the database has not already completed the import.
+- **Stock Alert Banner:** Displays a warning when products need restocking.
+- **Stock Status Colors:** Out-of-stock products (quantity = 0) are highlighted in red; low-stock products (quantity 1–5) are highlighted in yellow.
+- **Quick Filters:** Use **Low Stock Only** to show products that need attention, or **Show All** to restore the full inventory view.
+- **Local Database:** Product data is stored in SQLite at `data/stockmate.db`.
+- **Legacy Data Import:** Imports existing records from `data/products.txt` once, when available and not previously imported.
 
-## Tech Stack
+## Technology Stack
 
-- Java (JDK 17 or later recommended)
+- Java 17 or later
 - Java Swing
 - SQLite
-- SQLite JDBC Driver (`lib/sqlite-jdbc-3.54.1.0.jar`)
+- SQLite JDBC Driver: `lib/sqlite-jdbc-3.54.1.0.jar`
+
+The project is compiled with Java 17 compatibility, so it can run on a Java 17 or later runtime.
 
 ## Project Structure
 
 ```text
 StockMate/
+├── .github/
+│   └── workflows/
+│       └── java-ci.yml
 ├── assets/
 │   └── stockmate-dashboard.png
 ├── lib/
@@ -47,7 +52,8 @@ StockMate/
 │       └── MainFrame.java
 ├── data/                 # Created locally at runtime
 ├── out/                  # Generated compiled classes
-└── .gitignore
+├── run-stockmate.bat     # Windows launcher
+└── README.md
 ```
 
 ## Requirements
@@ -56,38 +62,48 @@ StockMate/
 - JDK 17 or later
 - SQLite JDBC driver (included in the `lib` directory)
 
-## Run on Windows (PowerShell)
+## Run on Windows
 
-Run the following commands from the project root directory.
+1. Open the StockMate project folder.
+2. Make sure JDK 17 or later is installed and `javac` is available in PATH.
+3. Double-click `run-stockmate.bat`.
 
-### 1. Compile the Application
+The launcher compiles the Java source files and starts the application. The SQLite database is initialized automatically at `data/stockmate.db`.
 
-```powershell
-javac -cp "lib\sqlite-jdbc-3.54.1.0.jar" -d out src\Main.java src\model\Product.java src\database\DatabaseConnection.java src\database\ProductStorage.java src\controller\ProductManager.java src\view\MainFrame.java
-```
-
-### 2. Launch StockMate
+You can also run the launcher from the VS Code integrated terminal:
 
 ```powershell
-java -cp "lib\sqlite-jdbc-3.54.1.0.jar;out" Main
+.\run-stockmate.bat
 ```
 
-The application initializes the SQLite database automatically. The database is created locally at `data/stockmate.db`.
+## Run the Automated Tests
+
+From the project root, compile the source files and run the isolated test class:
+
+```powershell
+$files = Get-ChildItem -Path src -Recurse -Filter *.java
+$files.FullName | ForEach-Object { '"' + $_ + '"' } | Set-Content sources.txt
+javac --release 17 -encoding UTF-8 -cp "lib\sqlite-jdbc-3.54.1.0.jar" -d out @sources.txt
+java -cp "out;lib\sqlite-jdbc-3.54.1.0.jar" TestProductManager
+Remove-Item sources.txt
+```
+
+The test class creates a temporary SQLite database and removes it after the tests. It does not use or modify the normal inventory database.
+
+## Continuous Integration
+
+GitHub Actions automatically:
+- Compiles the application and test classes using Java 25 with Java 17 compatibility.
+- Runs the isolated ProductManager regression tests.
+
+Check the **Actions** tab in the repository to review the latest build and test result.
 
 ## Data and Privacy
 
-The local `data/` directory and compiled `out/` directory are excluded from Git through `.gitignore`.
+The local `data/` directory and generated `out/` directory are excluded from Git. Your local database and inventory records are not uploaded to this repository by default.
 
-Your local database and inventory records are therefore not included in this repository by default.
-
-## Current Project Status
-
-StockMate is an actively developed learning and portfolio project. Features and documentation may change as development continues.
+The automated tests use a separate temporary database path, keeping the real inventory database isolated.
 
 ## Author
 
 **Ibrahim Ahmed**
-
----
-
-If you find a bug or have a suggestion, feel free to open an issue in the repository.
