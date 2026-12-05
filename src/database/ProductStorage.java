@@ -1,4 +1,3 @@
-
 package database;
 
 import java.io.IOException;
@@ -13,54 +12,53 @@ public class ProductStorage {
 
     private static final String LEGACY_FILE = "data/products.txt";
 
-    // Save Products in SQLite
+    // Save the complete product snapshot atomically. If any statement fails,
+    // SQLite rolls the transaction back and the caller keeps its old state.
     public static boolean saveProducts(ArrayList<Product> products) {
-
         String sql = """
             INSERT INTO products (id, name, category, quantity, price)
             VALUES (?, ?, ?, ?, ?)
             """;
 
         try (Connection connection = DatabaseConnection.getConnection()) {
-
             connection.setAutoCommit(false);
 
             try (Statement deleteStatement = connection.createStatement();
-                 PreparedStatement insertStatement =
-                     connection.prepareStatement(sql)) {
+                 PreparedStatement insertStatement = connection.prepareStatement(sql)) {
 
                 deleteStatement.executeUpdate("DELETE FROM products");
 
                 for (Product product : products) {
-
                     insertStatement.setInt(1, product.getId());
                     insertStatement.setString(2, product.getName());
                     insertStatement.setString(3, product.getCategory());
                     insertStatement.setInt(4, product.getQuantity());
                     insertStatement.setDouble(5, product.getPrice());
-
                     insertStatement.addBatch();
                 }
 
                 insertStatement.executeBatch();
                 connection.commit();
-
                 return true;
 
             } catch (SQLException e) {
-                connection.rollback();
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
                 throw e;
             }
 
         } catch (SQLException e) {
-            System.out.println("Error saving products: " + e.getMessage());
+            System.err.println("Error saving products: " + e.getMessage());
             return false;
         }
     }
 
-    // Load Products from SQLite
+    // A database read failure is fatal to startup. Returning an empty list
+    // here could make the UI look like all inventory records disappeared.
     public static ArrayList<Product> loadProducts() {
-
         ArrayList<Product> products = new ArrayList<>();
 
         String sql = """
@@ -70,14 +68,12 @@ public class ProductStorage {
             """;
 
         try (Connection connection = DatabaseConnection.getConnection()) {
-
             migrateLegacyData(connection);
 
             try (Statement statement = connection.createStatement();
                  ResultSet result = statement.executeQuery(sql)) {
 
                 while (result.next()) {
-
                     Product product = new Product(
                         result.getInt("id"),
                         result.getString("name"),
@@ -85,24 +81,26 @@ public class ProductStorage {
                         result.getInt("quantity"),
                         result.getDouble("price")
                     );
-
                     products.add(product);
                 }
             }
 
-        } catch (SQLException | IOException e) {
-            System.out.println("Error loading products: " + e.getMessage());
-        }
+            return products;
 
-        return products;
+        } catch (SQLException | IOException e) {
+            throw new IllegalStateException(
+                "Unable to load inventory data from SQLite. "
+                    + "The application stopped to protect your records.",
+                e
+            );
+        }
     }
 
-    // Import Old Text File Once
+    // Import the legacy text file only once.
     private static void migrateLegacyData(Connection connection)
             throws SQLException, IOException {
 
         try (Statement statement = connection.createStatement()) {
-
             statement.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS app_settings (
                     setting_key TEXT PRIMARY KEY,
@@ -119,7 +117,6 @@ public class ProductStorage {
 
         try (Statement statement = connection.createStatement();
              ResultSet result = statement.executeQuery(checkSql)) {
-
             if (result.next()) {
                 return;
             }
@@ -128,7 +125,6 @@ public class ProductStorage {
         Path path = Paths.get(LEGACY_FILE);
 
         if (Files.exists(path)) {
-
             String insertSql = """
                 INSERT OR IGNORE INTO products
                 (id, name, category, quantity, price)
@@ -139,7 +135,6 @@ public class ProductStorage {
                      connection.prepareStatement(insertSql)) {
 
                 for (String line : Files.readAllLines(path)) {
-
                     String[] data = line.split("\\|", -1);
 
                     if (data.length != 5) {
@@ -147,16 +142,15 @@ public class ProductStorage {
                     }
 
                     try {
-                        int id = Integer.parseInt(data[0]);
-                        String name = data[1];
-                        String category = data[2];
-                        int quantity = Integer.parseInt(data[3]);
-                        double price = Double.parseDouble(data[4]);
+                        int id = Integer.parseInt(data[0].trim());
+                        String name = data[1].trim();
+                        String category = data[2].trim();
+                        int quantity = Integer.parseInt(data[3].trim());
+                        double price = Double.parseDouble(data[4].trim());
 
-                        if (id <= 0 || name.trim().isEmpty()
-                                || category.trim().isEmpty()
-                                || quantity < 0 || price < 0
-                                || !Double.isFinite(price)) {
+                        if (id <= 0 || name.isEmpty() || category.isEmpty()
+                                || quantity < 0 || !Double.isFinite(price)
+                                || price < 0) {
                             continue;
                         }
 
@@ -165,11 +159,10 @@ public class ProductStorage {
                         preparedStatement.setString(3, category);
                         preparedStatement.setInt(4, quantity);
                         preparedStatement.setDouble(5, price);
-
                         preparedStatement.executeUpdate();
 
                     } catch (NumberFormatException e) {
-                        System.out.println("Skipped invalid legacy row.");
+                        System.err.println("Skipped invalid legacy row.");
                     }
                 }
             }
@@ -177,11 +170,9 @@ public class ProductStorage {
 
         try (PreparedStatement preparedStatement =
                  connection.prepareStatement("""
-                     INSERT INTO app_settings
-                     (setting_key, setting_value)
+                     INSERT INTO app_settings (setting_key, setting_value)
                      VALUES ('legacy_import_done', 'true')
                      """)) {
-
             preparedStatement.executeUpdate();
         }
 
