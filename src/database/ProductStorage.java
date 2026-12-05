@@ -122,7 +122,11 @@ public class ProductStorage {
             }
         }
 
-        Path path = Paths.get(LEGACY_FILE);
+        String legacyPath = System.getProperty(
+            "stockmate.legacy.path",
+            LEGACY_FILE
+        );
+        Path path = Paths.get(legacyPath);
 
         if (Files.exists(path)) {
             String insertSql = """
