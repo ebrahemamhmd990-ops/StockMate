@@ -23,6 +23,13 @@ public class MainFrame extends JFrame {
     private DefaultTableModel tableModel;
     private TableRowSorter<DefaultTableModel> sorter;
     private JComboBox<String> sortCombo;
+    private JTextField searchField;
+    private JPanel stockAlertPanel;
+    private JLabel stockAlertLabel;
+    private JButton lowStockOnlyButton;
+    private JButton showAllButton;
+    private String activeSearch = "";
+    private boolean lowStockOnly = false;
 
     private JTextField idField;
     private JTextField nameField;
@@ -65,10 +72,14 @@ public class MainFrame extends JFrame {
         JPanel headerPanel = createHeader();
         JPanel dashboardPanel = createDashboard();
 
-        JPanel topPanel = new JPanel(new BorderLayout(0, 15));
+        JPanel topPanel = new JPanel();
+        topPanel.setLayout(new BoxLayout(topPanel, BoxLayout.Y_AXIS));
         topPanel.setBackground(BACKGROUND);
-        topPanel.add(headerPanel, BorderLayout.NORTH);
-        topPanel.add(dashboardPanel, BorderLayout.CENTER);
+        topPanel.add(headerPanel);
+        topPanel.add(Box.createVerticalStrut(10));
+        topPanel.add(createStockAlertPanel());
+        topPanel.add(Box.createVerticalStrut(10));
+        topPanel.add(dashboardPanel);
 
         mainPanel.add(topPanel, BorderLayout.NORTH);
 
@@ -96,13 +107,25 @@ public class MainFrame extends JFrame {
             )
         );
 
-        // Sorting Panel
-        JPanel sortingPanel = new JPanel(
-            new FlowLayout(FlowLayout.RIGHT, 10, 8)
+        // Search, filtering and sorting toolbar
+        JPanel toolbarPanel = new JPanel(
+            new FlowLayout(FlowLayout.LEFT, 8, 8)
         );
-        sortingPanel.setBackground(WHITE);
+        toolbarPanel.setBackground(WHITE);
 
-        JLabel sortLabel = new JLabel("Sort Products By:");
+        JLabel searchLabel = new JLabel("Search:");
+        searchLabel.setFont(new Font("Arial", Font.BOLD, 12));
+        searchLabel.setForeground(NAVY);
+
+        searchField = new JTextField(13);
+        searchField.setFont(new Font("Arial", Font.PLAIN, 12));
+        searchField.addActionListener(e -> searchProduct());
+
+        JButton toolbarSearchButton = createButton("Search", NAVY);
+        toolbarSearchButton.setPreferredSize(new Dimension(85, 30));
+        toolbarSearchButton.addActionListener(e -> searchProduct());
+
+        JLabel sortLabel = new JLabel("Sort By:");
         sortLabel.setFont(new Font("Arial", Font.BOLD, 12));
         sortLabel.setForeground(NAVY);
 
@@ -120,14 +143,34 @@ public class MainFrame extends JFrame {
 
         sortCombo = new JComboBox<>(sortOptions);
         sortCombo.setFont(new Font("Arial", Font.PLAIN, 12));
-        sortCombo.setPreferredSize(new Dimension(190, 30));
-
+        sortCombo.setPreferredSize(new Dimension(180, 30));
         sortCombo.addActionListener(e -> applySorting());
 
-        sortingPanel.add(sortLabel);
-        sortingPanel.add(sortCombo);
+        lowStockOnlyButton = createButton("Low Stock Only", ORANGE);
+        lowStockOnlyButton.setPreferredSize(new Dimension(125, 30));
+        lowStockOnlyButton.addActionListener(e -> {
+            lowStockOnly = true;
+            updateTableFilter();
+        });
 
-        tablePanel.add(sortingPanel, BorderLayout.NORTH);
+        showAllButton = createButton("Show All", BLUE);
+        showAllButton.setPreferredSize(new Dimension(90, 30));
+        showAllButton.addActionListener(e -> {
+            lowStockOnly = false;
+            activeSearch = "";
+            searchField.setText("");
+            updateTableFilter();
+        });
+
+        toolbarPanel.add(searchLabel);
+        toolbarPanel.add(searchField);
+        toolbarPanel.add(toolbarSearchButton);
+        toolbarPanel.add(sortLabel);
+        toolbarPanel.add(sortCombo);
+        toolbarPanel.add(lowStockOnlyButton);
+        toolbarPanel.add(showAllButton);
+
+        tablePanel.add(toolbarPanel, BorderLayout.NORTH);
         tablePanel.add(scrollPane, BorderLayout.CENTER);
 
         mainPanel.add(tablePanel, BorderLayout.CENTER);
@@ -170,6 +213,28 @@ public class MainFrame extends JFrame {
         panel.add(version, BorderLayout.EAST);
 
         return panel;
+    }
+
+    // Stock alert banner
+    private JPanel createStockAlertPanel() {
+
+        stockAlertPanel = new JPanel(new BorderLayout());
+        stockAlertPanel.setBackground(new Color(255, 247, 225));
+        stockAlertPanel.setBorder(
+            BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(235, 190, 95)),
+                new EmptyBorder(10, 14, 10, 14)
+            )
+        );
+
+        stockAlertLabel = new JLabel("STOCK ALERT");
+        stockAlertLabel.setFont(new Font("Arial", Font.BOLD, 13));
+        stockAlertLabel.setForeground(new Color(135, 85, 15));
+
+        stockAlertPanel.add(stockAlertLabel, BorderLayout.CENTER);
+        stockAlertPanel.setVisible(false);
+
+        return stockAlertPanel;
     }
 
     // Dashboard
@@ -320,19 +385,35 @@ public class MainFrame extends JFrame {
                             table.getValueAt(row, 3).toString()
                         );
 
-                        if (quantity <= LOW_STOCK_LIMIT) {
+                        if (quantity == 0) {
                             component.setBackground(
-                                new Color(255, 235, 235)
+                                new Color(255, 225, 225)
                             );
+                            component.setForeground(
+                                new Color(150, 35, 35)
+                            );
+                            component.setFont(
+                                table.getFont().deriveFont(Font.BOLD)
+                            );
+                        } else if (quantity <= LOW_STOCK_LIMIT) {
+                            component.setBackground(
+                                new Color(255, 246, 205)
+                            );
+                            component.setForeground(
+                                new Color(125, 85, 15)
+                            );
+                            component.setFont(table.getFont());
                         } else if (row % 2 == 0) {
                             component.setBackground(WHITE);
+                            component.setForeground(TEXT);
+                            component.setFont(table.getFont());
                         } else {
                             component.setBackground(
                                 new Color(247, 249, 252)
                             );
+                            component.setForeground(TEXT);
+                            component.setFont(table.getFont());
                         }
-
-                        component.setForeground(TEXT);
 
                     } else {
                         component.setBackground(
@@ -541,7 +622,6 @@ public class MainFrame extends JFrame {
         JButton addButton = createButton("Add Product", GREEN);
         JButton updateButton = createButton("Update Product", BLUE);
         JButton deleteButton = createButton("Delete Product", RED);
-        JButton searchButton = createButton("Search", NAVY);
         JButton refreshButton = createButton("Refresh", ORANGE);
         JButton clearButton = createButton(
             "Clear", new Color(105, 115, 130)
@@ -550,7 +630,6 @@ public class MainFrame extends JFrame {
         buttonsPanel.add(addButton);
         buttonsPanel.add(updateButton);
         buttonsPanel.add(deleteButton);
-        buttonsPanel.add(searchButton);
         buttonsPanel.add(refreshButton);
         buttonsPanel.add(clearButton);
 
@@ -559,7 +638,6 @@ public class MainFrame extends JFrame {
         addButton.addActionListener(e -> addProduct());
         updateButton.addActionListener(e -> updateProduct());
         deleteButton.addActionListener(e -> deleteProduct());
-        searchButton.addActionListener(e -> searchProduct());
         refreshButton.addActionListener(e -> refreshTable());
         clearButton.addActionListener(e -> clearFields());
 
@@ -731,62 +809,54 @@ public class MainFrame extends JFrame {
         }
     }
 
-    // Search Product
+    // Search by product ID, name or category.
     private void searchProduct() {
 
-        String keyword = idField.getText().trim();
+        activeSearch = searchField.getText().trim().toLowerCase(Locale.ROOT);
+        updateTableFilter();
 
-        if (keyword.isEmpty()) {
-
-            JOptionPane.showMessageDialog(
-                this,
-                "Please Enter Product ID, Name or Category!"
-            );
-
-            return;
-        }
-
-        ArrayList<Product> results = new ArrayList<>();
-
-        try {
-
-            int id = Integer.parseInt(keyword);
-
-            Product product = manager.searchProduct(id);
-
-            if (product != null) {
-                results.add(product);
-            }
-
-        } catch (NumberFormatException e) {
-
-            results = manager.searchProducts(keyword);
-        }
-
-        tableModel.setRowCount(0);
-
-        for (Product product : results) {
-
-            Object[] row = {
-                product.getId(),
-                product.getName(),
-                product.getCategory(),
-                product.getQuantity(),
-                product.getPrice()
-            };
-
-            tableModel.addRow(row);
-        }
-
-        if (results.isEmpty()) {
-
+        if (table.getRowCount() == 0 && !activeSearch.isEmpty()) {
             JOptionPane.showMessageDialog(
                 this, "No Products Found!"
             );
-
-        } else if (results.size() == 1) {
-
+        } else if (table.getRowCount() == 1) {
             table.setRowSelectionInterval(0, 0);
+        }
+    }
+
+    // Combine search and low-stock filters without removing table data.
+    private void updateTableFilter() {
+
+        RowFilter<DefaultTableModel, Integer> filter = new RowFilter<>() {
+            @Override
+            public boolean include(
+                    Entry<? extends DefaultTableModel, ? extends Integer> entry) {
+
+                String id = entry.getStringValue(0).toLowerCase(Locale.ROOT);
+                String name = entry.getStringValue(1).toLowerCase(Locale.ROOT);
+                String category = entry.getStringValue(2).toLowerCase(Locale.ROOT);
+                int quantity = Integer.parseInt(entry.getStringValue(3));
+
+                if (lowStockOnly && quantity > LOW_STOCK_LIMIT) {
+                    return false;
+                }
+
+                if (activeSearch.isEmpty()) {
+                    return true;
+                }
+
+                return id.contains(activeSearch)
+                    || name.contains(activeSearch)
+                    || category.contains(activeSearch);
+            }
+        };
+
+        sorter.setRowFilter(filter);
+
+        if (lowStockOnlyButton != null) {
+            lowStockOnlyButton.setBackground(
+                lowStockOnly ? RED : ORANGE
+            );
         }
     }
 
@@ -799,6 +869,7 @@ public class MainFrame extends JFrame {
         long totalQuantity = 0;
         double totalStockValue = 0;
         int lowStockCount = 0;
+        int outOfStockCount = 0;
 
         for (Product product : manager.getAllProducts()) {
 
@@ -820,6 +891,10 @@ public class MainFrame extends JFrame {
 
             if (product.getQuantity() <= LOW_STOCK_LIMIT) {
                 lowStockCount++;
+            }
+
+            if (product.getQuantity() == 0) {
+                outOfStockCount++;
             }
         }
 
@@ -850,6 +925,17 @@ public class MainFrame extends JFrame {
         } else {
             lowStockLabel.setForeground(GREEN);
         }
+
+        stockAlertLabel.setText(
+            "STOCK ALERT: " + lowStockCount
+                + " product(s) need attention, including "
+                + outOfStockCount + " out of stock. "
+                + "Low-stock threshold: " + LOW_STOCK_LIMIT + " or less."
+        );
+        stockAlertPanel.setVisible(lowStockCount > 0);
+        stockAlertPanel.revalidate();
+
+        updateTableFilter();
     }
 
     // Clear Fields
@@ -860,6 +946,13 @@ public class MainFrame extends JFrame {
         categoryField.setText("");
         quantityField.setText("");
         priceField.setText("");
+
+        if (searchField != null) {
+            searchField.setText("");
+            activeSearch = "";
+            lowStockOnly = false;
+            updateTableFilter();
+        }
 
         table.clearSelection();
     }
