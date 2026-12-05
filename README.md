@@ -90,13 +90,17 @@ Remove-Item sources.txt
 
 The test class creates a temporary SQLite database and removes it after the tests. It does not use or modify the normal inventory database.
 
-## Continuous Integration
+## Continuous Integration and Windows Package
 
 GitHub Actions automatically:
-- Compiles the application and test classes using Java 25 with Java 17 compatibility.
-- Runs the isolated ProductManager regression tests.
+- Compiles the application with Java 17 compatibility on Linux.
+- Builds the project using the included Windows launcher on a Windows runner with JDK 17.
+- Runs the isolated ProductManager regression tests on both operating systems.
+- Creates a `StockMate-Windows-Package` ZIP artifact containing the source files, SQLite JDBC driver, launcher, and README.
 
-Check the **Actions** tab in the repository to review the latest build and test result.
+To get the latest Windows package, open the repository's **Actions** tab, select the latest successful **Java CI** run, and download the `StockMate-Windows-Package` artifact.
+
+The package does not include your local `data/` directory or inventory database. Extract the ZIP, then double-click `run-stockmate.bat`.
 
 ## Data and Privacy
 
