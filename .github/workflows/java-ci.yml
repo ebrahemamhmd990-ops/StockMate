@@ -48,14 +48,14 @@ jobs:
         run: cmd /c run-stockmate.bat --build-only
 
       - name: Run isolated ProductManager tests
-        run: java -Djava.awt.headless=true -cp "out;lib\\sqlite-jdbc-3.54.1.0.jar" TestProductManager
+        run: java -cp "out;lib\sqlite-jdbc-3.54.1.0.jar" TestProductManager
 
       - name: Prepare Windows package
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path package -Force | Out-Null
           Copy-Item -Path src, lib, run-stockmate.bat, README.md -Destination package -Recurse
-          Compress-Archive -Path package\\* -DestinationPath StockMate-Windows.zip -Force
+          Compress-Archive -Path package\* -DestinationPath StockMate-Windows.zip -Force
 
       - name: Upload Windows package
         uses: actions/upload-artifact@v4
